@@ -65,7 +65,7 @@ jobs:
                   dependency-versions: '${{ matrix.dependency-versions }}'
 
             - name: Installed versions
-              run: composer show symfony/http-kernel doctrine/doctrine-bundle doctrine/orm doctrine/dbal sulu/sulu | grep -E '^(name|versions)'
+              run: composer show | grep -E '^(symfony/http-kernel|doctrine/(doctrine-bundle|orm|dbal)|sulu/sulu) '
 
             - run: vendor/bin/phpunit
 
