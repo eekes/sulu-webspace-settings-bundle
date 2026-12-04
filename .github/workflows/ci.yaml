@@ -7,7 +7,7 @@ on:
 
 jobs:
     test:
-        name: 'PHP ${{ matrix.php-version }} (${{ matrix.dependency-versions }})'
+        name: "PHP ${{ matrix.php-version }}, ${{ matrix.dependency-versions }}${{ matrix.symfony-require && format(', Symfony {0}', matrix.symfony-require) || '' }}"
         runs-on: ubuntu-latest
 
         services:
@@ -28,12 +28,27 @@ jobs:
             fail-fast: false
             matrix:
                 # The supported range, not what happens to be installed locally: an 8.3-only
-                # syntax feature would otherwise reach a consumer on 8.2 unnoticed.
-                php-version: ['8.2', '8.3', '8.4']
+                # syntax feature would otherwise reach a consumer on 8.2 unnoticed. Symfony 8
+                # needs PHP 8.4, so `highest` lands on Symfony 7.4 below that and on 8.x above.
+                php-version: ['8.2', '8.3', '8.4', '8.5']
                 dependency-versions: ['highest']
+                # a base value, so the pinned entry below adds a job instead of being merged
+                # into the PHP 8.5 `highest` one it otherwise matches
+                symfony-require: ['']
                 include:
+                    # the oldest of everything composer.json allows: Symfony 6.4,
+                    # doctrine-bundle 2, ORM 2, DBAL 3
                     - php-version: '8.2'
                       dependency-versions: 'lowest'
+                    # Symfony 7.4 with everything else at its newest; Flex, installed globally,
+                    # holds every symfony/* package to SYMFONY_REQUIRE
+                    - php-version: '8.5'
+                      dependency-versions: 'highest'
+                      symfony-require: '7.4.*'
+
+        env:
+            SYMFONY_REQUIRE: '${{ matrix.symfony-require }}'
+            DATABASE_URL: 'mysql://root:ChangeMe@127.0.0.1:3306/sulu_webspace_settings?serverVersion=8.0'
 
         steps:
             - uses: actions/checkout@v4
@@ -43,18 +58,24 @@ jobs:
                   php-version: '${{ matrix.php-version }}'
                   extensions: ctype, iconv, intl, mbstring, pdo_mysql
                   coverage: none
-                  tools: composer:v2
+                  tools: "composer:v2${{ matrix.symfony-require && ', flex' || '' }}"
 
             - uses: ramsey/composer-install@v3
               with:
                   dependency-versions: '${{ matrix.dependency-versions }}'
 
-            - run: vendor/bin/phpunit
-              env:
-                  DATABASE_URL: 'mysql://root:ChangeMe@127.0.0.1:3306/sulu_webspace_settings?serverVersion=8.0'
+            - name: Installed versions
+              run: composer show symfony/http-kernel doctrine/doctrine-bundle doctrine/orm doctrine/dbal sulu/sulu | grep -E '^(name|versions)'
 
-    static-analysis:
-        name: 'Static analysis and coding standard'
+            - run: vendor/bin/phpunit
+
+            # Analysed against the dependencies of this job, since what PHPStan sees of Symfony
+            # and Doctrine differs between their majors. phpstan-doctrine boots the test kernel to
+            # read the mapping, which needs DATABASE_URL to be resolvable - not a connection.
+            - run: vendor/bin/phpstan analyse --no-progress
+
+    coding-standard:
+        name: 'Coding standard'
         runs-on: ubuntu-latest
 
         steps:
@@ -68,12 +89,6 @@ jobs:
                   tools: composer:v2
 
             - uses: ramsey/composer-install@v3
-
-            # phpstan-doctrine boots the test kernel to read the mapping, which needs the
-            # environment to be resolvable - not a database connection.
-            - run: vendor/bin/phpstan analyse --no-progress
-              env:
-                  DATABASE_URL: 'mysql://root:ChangeMe@127.0.0.1:3306/sulu_webspace_settings?serverVersion=8.0'
 
             - run: vendor/bin/php-cs-fixer fix --dry-run --diff
 

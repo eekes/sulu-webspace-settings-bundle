@@ -7,7 +7,8 @@ use PhpCsFixer\Finder;
 
 $finder = (new Finder())
     ->in([__DIR__ . '/src', __DIR__ . '/tests'])
-    ->exclude('Application/var');
+    ->exclude('Application/var')
+    ->notPath('Application/config/reference.php');
 
 return (new Config())
     ->setRiskyAllowed(true)

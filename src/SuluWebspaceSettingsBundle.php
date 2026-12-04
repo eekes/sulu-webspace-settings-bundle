@@ -29,6 +29,7 @@ use Eekes\SuluWebspaceSettingsBundle\Infrastructure\Sulu\Reference\SettingsRefer
 use Eekes\SuluWebspaceSettingsBundle\Infrastructure\Symfony\Command\PruneSettingsCommand;
 use Eekes\SuluWebspaceSettingsBundle\Infrastructure\Symfony\CompilerPass\SettingsAreaCompilerPass;
 use Eekes\SuluWebspaceSettingsBundle\Infrastructure\Twig\SettingsTwigExtension;
+use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\PassConfig;
@@ -58,7 +59,13 @@ final class SuluWebspaceSettingsBundle extends AbstractBundle
         // The bundle works with zero lines of YAML; everything here has a default that fits a
         // stock project. It exists so the two decisions a project cannot work around - where its
         // templates live and how its permissions are cut - are not baked into the bundle.
-        $definition->rootNode()
+        $rootNode = $definition->rootNode();
+
+        // The root of a bundle configuration is always an array node; Symfony 6.4 only declares
+        // it as NodeDefinition|ArrayNodeDefinition, Symfony 8 through a conditional template.
+        \assert($rootNode instanceof ArrayNodeDefinition);
+
+        $rootNode
             ->children()
                 ->arrayNode('templates')
                     ->addDefaultsIfNotSet()

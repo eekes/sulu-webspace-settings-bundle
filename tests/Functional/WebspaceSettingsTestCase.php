@@ -10,6 +10,7 @@ use Eekes\SuluWebspaceSettingsBundle\Application\Reader\SettingsInterface;
 use Sulu\Bundle\TestBundle\Testing\SuluTestCase;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\HttpKernel\KernelInterface;
 
 abstract class WebspaceSettingsTestCase extends SuluTestCase
 {
@@ -45,7 +46,11 @@ abstract class WebspaceSettingsTestCase extends SuluTestCase
      */
     protected static function createConsoleApplication(): Application
     {
-        return new Application(static::$kernel ?? static::bootKernel());
+        // not `??`: framework-bundle 6.4.0 documents the property as never null, later versions
+        // declare it nullable, and an instanceof check reads correctly against both
+        $kernel = static::$kernel;
+
+        return new Application($kernel instanceof KernelInterface ? $kernel : static::bootKernel());
     }
 
     protected static function getSettingsManager(): SettingsManagerInterface
